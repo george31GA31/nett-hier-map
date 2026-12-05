@@ -37,5 +37,11 @@ button,input,textarea,select{font:inherit}
   .duplicate-photo{max-height:240px}
   .duplicate-dialog .dialog-actions{grid-template-columns:1fr 1fr}
   .duplicate-dialog .dialog-actions button{padding:0 10px;font-size:14px}
-  .country-name{gap:5px}.country-rank{flex-basis:28px;font-size:11px}
+  /* Give country names the full available width on phones, with bars below. */
+  .country-row{grid-template-columns:minmax(0,1fr) auto;gap:4px 8px}
+  .country-name{grid-column:1;grid-row:1;gap:5px;min-width:0;white-space:normal;overflow:visible}
+  .country-rank{flex-basis:28px;font-size:11px;white-space:nowrap}
+  .country-label{min-width:0;white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:anywhere}
+  .country-count{grid-column:2;grid-row:1}
+  .country-bar-track{grid-column:1/-1;grid-row:2;height:8px}
 }
