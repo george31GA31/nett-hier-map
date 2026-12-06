@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "projectUrl": "https://ukkvukdzmdzpertbjjnp.supabase.co",
-  "syncedAt": "2026-12-05T18:13:42.880Z",
+  "syncedAt": "2026-12-06T18:01:29.244Z",
   "spots": [
     {
       "id": "013d977b-f9bc-4a87-a4b2-be86876413ce",
@@ -270,6 +270,20 @@
       "added_by": "George"
     },
     {
+      "id": "42206606-c6ac-4545-8976-a5f483cdc319",
+      "lat": 10.3173303153191,
+      "lng": -84.8243853449821,
+      "place": "Monteverde, Costa Rica",
+      "country": "Costa Rica",
+      "country_code": "CR",
+      "sticker_type": "nett_hier",
+      "note": null,
+      "spotted_on": "2026-12-05",
+      "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1796501631250-5d9c5619-61ff-43f1-9fb0-29c9a59816f0.jpg",
+      "created_at": "2026-12-05T20:13:12.073727+00:00",
+      "added_by": "George"
+    },
+    {
       "id": "433b3df7-2968-480c-aa92-a7b0e3c7e0f6",
       "lat": 39.4555800753017,
       "lng": -0.347591936588261,
@@ -309,6 +323,20 @@
       "spotted_on": "2026-05-28",
       "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1791229579034-5a6046f4-9071-4bc9-9c4d-d969c034a6c8.jpg",
       "created_at": "2026-10-05T19:46:20.770014+00:00",
+      "added_by": "George"
+    },
+    {
+      "id": "58c3ae83-1d8b-49ae-aaf5-7702af9f934f",
+      "lat": 10.3176540128761,
+      "lng": -84.8241993784904,
+      "place": "Monteverde, Costa Rica",
+      "country": "Costa Rica",
+      "country_code": "CR",
+      "sticker_type": "nett_hier",
+      "note": null,
+      "spotted_on": "2026-12-05",
+      "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1796501596739-03c6b7cf-82cd-4d39-be87-0183e1f961a2.jpg",
+      "created_at": "2026-12-05T20:12:36.213458+00:00",
       "added_by": "George"
     },
     {
@@ -366,6 +394,20 @@
       "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1789832618937-e43b4c14-d5c3-439b-9fd9-b18df64984b0.jpg",
       "created_at": "2026-09-19T15:43:29.003347+00:00",
       "added_by": "George"
+    },
+    {
+      "id": "70cafde0-ceeb-4a8c-a499-5dabd773a2b9",
+      "lat": 10.3142472553269,
+      "lng": -84.8285889101441,
+      "place": "Monteverde, Costa Rica",
+      "country": "Costa Rica",
+      "country_code": "CR",
+      "sticker_type": "nett_hier",
+      "note": null,
+      "spotted_on": "2026-12-05",
+      "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1796501508481-8b7e2156-6082-4fa8-9e64-54f6a494ca95.jpg",
+      "created_at": "2026-12-05T20:11:09.152053+00:00",
+      "added_by": "Brandi"
     },
     {
       "id": "74d6b51f-191a-4a0f-8ade-9f78e32618cb",
@@ -435,6 +477,20 @@
       "spotted_on": "2026-09-09",
       "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1788974911879-e01eb9b9-4575-40a7-8d87-9d83aaee8f82.jpg",
       "created_at": "2026-09-09T17:28:25.00305+00:00",
+      "added_by": "George"
+    },
+    {
+      "id": "9078c47d-b7ad-43df-be7a-3d9ee75e3cfb",
+      "lat": 10.3177191041925,
+      "lng": -84.8241358995438,
+      "place": "Monteverde, Costa Rica",
+      "country": "Costa Rica",
+      "country_code": "CR",
+      "sticker_type": "nett_hier",
+      "note": null,
+      "spotted_on": "2026-12-05",
+      "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1796501573681-7a3ca29b-1506-436f-8a7d-4585b0085a03.jpg",
+      "created_at": "2026-12-05T20:12:14.323474+00:00",
       "added_by": "George"
     },
     {
