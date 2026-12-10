@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "projectUrl": "https://ukkvukdzmdzpertbjjnp.supabase.co",
-  "syncedAt": "2026-12-08T21:28:04.500Z",
+  "syncedAt": "2026-12-10T00:13:47.172Z",
   "spots": [
     {
       "id": "013d977b-f9bc-4a87-a4b2-be86876413ce",
@@ -43,6 +43,20 @@
       "spotted_on": "2026-09-13",
       "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1789293656085-1cda4b52-6364-4bd8-93fb-8481abcbcf36.jpg",
       "created_at": "2026-09-13T10:00:48.903063+00:00",
+      "added_by": "George"
+    },
+    {
+      "id": "0d40f048-ffb6-4d71-b837-6969131004cd",
+      "lat": 9.39043827821444,
+      "lng": -84.1469644569644,
+      "place": "Quepos, Costa Rica",
+      "country": "Costa Rica",
+      "country_code": "CR",
+      "sticker_type": "nett_hier",
+      "note": null,
+      "spotted_on": "2026-12-09",
+      "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1796832237477-ce0e1e34-6fa4-4d72-a3fe-b043228687fe.jpg",
+      "created_at": "2026-12-09T16:03:15.446152+00:00",
       "added_by": "George"
     },
     {
