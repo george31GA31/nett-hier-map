@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "projectUrl": "https://ukkvukdzmdzpertbjjnp.supabase.co",
-  "syncedAt": "2026-12-10T00:13:47.172Z",
+  "syncedAt": "2026-12-11T02:46:10.804Z",
   "spots": [
     {
       "id": "013d977b-f9bc-4a87-a4b2-be86876413ce",
@@ -380,6 +380,20 @@
       "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1788894964148-9740d124-3865-4fd5-8411-ba771e75d63b.jpg",
       "created_at": "2026-09-08T19:17:01.877472+00:00",
       "added_by": "George"
+    },
+    {
+      "id": "610c5aed-3d2f-44fd-bd51-643af424d229",
+      "lat": 8.53531030945788,
+      "lng": -82.8404926927144,
+      "place": "Canoas, Costa Rica",
+      "country": "Costa Rica",
+      "country_code": "CR",
+      "sticker_type": "nett_hier",
+      "note": null,
+      "spotted_on": "2026-12-10",
+      "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1796940106025-d4b50d1c-4b00-44f8-8518-3e1929503647.jpg",
+      "created_at": "2026-12-10T22:01:06.309372+00:00",
+      "added_by": "George Alexander"
     },
     {
       "id": "62918923-d264-437a-9081-b777c6063252",
