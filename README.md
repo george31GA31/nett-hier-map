@@ -34,6 +34,12 @@ The **Back up public sightings** GitHub Actions workflow runs daily at 09:23 UTC
 
 Run `node scripts/backup-sightings.cjs` to refresh a backup locally. It needs only the existing publishable key in `config.js`, with no privileged credentials. Run `node --test tests/*.test.cjs` for backup integrity, pagination and cache checks. These tests use isolated data and never modify production.
 
+## Map boundary and photos
+
+The Baden-Württemberg overlay uses the German Federal Agency for Cartography and Geodesy’s [VG25 state boundaries](https://gdz.bkg.bund.de/index.php/default/open-data/wfs-verwaltungsgebiete-1-25-000-stand-31-12-wfs-vg25.html), dated 31 December 2025. The GeoJSON combines the parts marked `LKZ=BW` and `BSG=1`, smooths points within 0.25 m, and converts the geometry to WGS 84. © [BKG](https://www.bkg.bund.de) (2026), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/), adapted. [Data contributors](https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg25.pdf).
+
+The popups and nearby-sticker dialog choose a 360- or 720-pixel WebP preview from `data/photo-previews.js` when one exists. The previews are orientation-corrected copies of the backed-up JPEGs. The index uses the original photo URL so an updated photo can fall back to its own JPEG. New sightings use the original JPEG until smaller copies are added to the index.
+
 ## Database upgrade
 
 The live project needs the database migration in `supabase_update_v6.sql` applied once, then the V6 frontend files can be deployed.

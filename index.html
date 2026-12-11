@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content" />
   <meta name="theme-color" content="#ffe100" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -18,8 +18,8 @@
   <link rel="preconnect" href="https://tile.openstreetmap.org" crossorigin />
   <link rel="preconnect" href="https://nominatim.openstreetmap.org" crossorigin />
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.css" />
-  <link rel="stylesheet" href="styles.css?v=8" />
-  <link rel="stylesheet" href="v6.css?v=9" />
+  <link rel="stylesheet" href="styles.css?v=9" />
+  <link rel="stylesheet" href="v6.css?v=10" />
   <link rel="stylesheet" href="sticker-carousel.css?v=1" />
 </head>
 <body>
@@ -33,11 +33,7 @@
 
     <div class="header-actions">
       <button id="accountButton" class="account-button" type="button">Sign in</button>
-      <div class="spot-count" aria-live="polite">
-        <strong id="spotCount">0</strong>
-        <span>sightings</span>
-      </div>
-      <button id="addButton" class="primary-button" type="button">
+      <button id="addButton" class="primary-button" type="button" aria-controls="addModeNotice" aria-expanded="false">
         <span class="plus" aria-hidden="true">+</span>
         <span class="add-label">Add a sighting</span>
       </button>
@@ -45,33 +41,35 @@
   </header>
 
   <nav class="tab-bar" aria-label="Main sections">
-    <button class="tab-button active" type="button" data-view="map" aria-selected="true">Map</button>
-    <button class="tab-button" type="button" data-view="stats" aria-selected="false">Stats</button>
-    <button class="tab-button" type="button" data-view="stickers" aria-selected="false">Stickers</button>
+    <button class="tab-button active" type="button" data-view="map" aria-current="page">Map</button>
+    <button class="tab-button" type="button" data-view="stats">Stats</button>
+    <button class="tab-button" type="button" data-view="stickers">Stickers</button>
   </nav>
 
   <main class="app-main">
     <section id="mapView" class="view map-view" aria-label="Sticker map">
       <div class="map-shell">
-        <div id="map" aria-label="Interactive world map of sticker sightings"></div>
-
-        <section class="map-intro" id="mapIntro">
-          <strong>Seen one?</strong>
-          <span>Plot it as close to where you found it as possible. Do not just click the city — use “Plot my location” if that is more accurate.</span>
+        <div class="map-toolbar">
+          <p class="map-intro" id="mapIntro">Place sightings as close as you can to where you found the sticker.</p>
+          <button id="myLocationButton" class="location-button" type="button">
+            <span class="location-dot" aria-hidden="true"></span>
+            <span id="locationButtonLabel">Plot my location</span>
+          </button>
+        </div>
+        <section id="addModeNotice" class="add-mode-notice" aria-label="Place a sighting" hidden>
+          <p id="placementMessage" role="status"></p>
+          <div class="placement-actions">
+            <button id="cancelAddMode" class="secondary-button" type="button">Cancel placement</button>
+            <button id="confirmPlacement" class="primary-button" type="button">Use this spot</button>
+          </div>
         </section>
-
-        <button id="myLocationButton" class="location-button" type="button">
-          <span class="location-dot" aria-hidden="true"></span>
-          Plot my location
-        </button>
-
-        <section id="addModeNotice" class="add-mode-notice" hidden>
-          <span>Plot the exact spot where you found it — not simply the nearest city. Use “Plot my location” if needed.</span>
-          <button id="cancelAddMode" type="button">Cancel</button>
-        </section>
-
-        <div id="modeBadge" class="mode-badge" role="status" aria-live="polite">
-          Loading sightings…
+        <div class="map-stage">
+          <div id="map" aria-label="Interactive world map of sticker sightings"></div>
+          <div class="placement-crosshair" aria-hidden="true"></div>
+        </div>
+        <div class="map-status">
+          <span class="spot-count"><strong id="spotCount">0</strong> sightings</span>
+          <span id="modeBadge" class="mode-badge" role="status">Loading sightings…</span>
         </div>
       </div>
     </section>
@@ -125,23 +123,23 @@
               <button class="sticker-arrow" id="stickerPrevious" type="button" aria-label="Previous accepted sticker">‹</button>
               <div class="sticker-frames">
                 <figure data-sticker-slide="0">
-                  <img src="nett-hier-sticker.webp" alt="Yellow oval German Nett hier sticker" width="360" height="290" />
+                  <img src="nett-hier-sticker.webp" alt="Yellow oval German Nett hier sticker" width="360" height="290" loading="lazy" decoding="async" />
                   <figcaption>German original</figcaption>
                 </figure>
                 <figure data-sticker-slide="1" hidden>
-                  <img src="nett-hier-english.webp" alt="Yellow oval English Not bad sticker" width="360" height="290" />
+                  <img src="nett-hier-english.webp" alt="Yellow oval English Not bad sticker" width="360" height="290" loading="lazy" decoding="async" />
                   <figcaption>English version</figcaption>
                 </figure>
                 <figure data-sticker-slide="2" hidden>
-                  <img src="sticker-the-laend.png" alt="Round yellow THE LÄND sticker with Baden-Württemberg coat of arms" width="360" height="290" />
+                  <img src="sticker-the-laend.png" alt="Round yellow THE LÄND sticker with Baden-Württemberg coat of arms" width="360" height="290" loading="lazy" decoding="async" />
                   <figcaption>THE LÄND · round</figcaption>
                 </figure>
                 <figure data-sticker-slide="3" hidden>
-                  <img src="sticker-part-of-the-laend.png" alt="Yellow Baden-Württemberg-shaped THE LÄND sticker" width="360" height="290" />
+                  <img src="sticker-part-of-the-laend.png" alt="Yellow Baden-Württemberg-shaped THE LÄND sticker" width="360" height="290" loading="lazy" decoding="async" />
                   <figcaption>THE LÄND · state outline</figcaption>
                 </figure>
                 <figure data-sticker-slide="4" hidden>
-                  <img src="sticker-nett-hier-pale.png" alt="Pale-yellow oval Nett hier sticker with social media details" width="360" height="290" />
+                  <img src="sticker-nett-hier-pale.png" alt="Pale-yellow oval Nett hier sticker with social media details" width="360" height="290" loading="lazy" decoding="async" />
                   <figcaption>German · pale-yellow version</figcaption>
                 </figure>
               </div>
@@ -216,8 +214,10 @@
       </div>
       <p id="duplicateDescription" class="account-note">There is already a sticker within 1.5 metres of this spot. Are you sure it isn't the same one?</p>
       <p id="duplicatePosition" class="account-note" role="status" aria-live="polite"></p>
-      <img id="duplicatePhoto" class="duplicate-photo" alt="Nearby sticker sighting" />
-      <p id="duplicatePhotoUnavailable" class="account-note" hidden>The photo is unavailable. Please check the sighting details below.</p>
+      <div class="sighting-photo duplicate-photo">
+        <img id="duplicatePhoto" alt="Nearby sticker sighting" decoding="async" fetchpriority="high" />
+        <span id="duplicatePhotoUnavailable" class="photo-unavailable" hidden>Photo unavailable</span>
+      </div>
       <strong id="duplicatePlace" class="duplicate-place"></strong>
       <p id="duplicateDetails" class="account-note"></p>
       <div class="dialog-actions">
@@ -227,7 +227,7 @@
     </div>
   </dialog>
 
-  <dialog id="sightingDialog" class="sighting-dialog">
+  <dialog id="sightingDialog" class="sighting-dialog" aria-labelledby="dialogTitle">
     <form id="sightingForm">
       <div class="dialog-header">
         <div>
@@ -237,11 +237,14 @@
         <button class="icon-button" id="closeDialog" type="button" aria-label="Close">×</button>
       </div>
 
-      <div class="coordinates" id="coordinateText"></div>
+      <div class="coordinates">
+        <span id="coordinateText"></span>
+        <button id="adjustPlacement" class="secondary-button" type="button">Adjust location</button>
+      </div>
 
       <div class="detected-location">
         <span>Location</span>
-        <strong id="detectedLocation">Finding location…</strong>
+        <strong id="detectedLocation" role="status">Finding location…</strong>
         <small>Detected automatically from the map point using OpenStreetMap data.</small>
       </div>
 
@@ -253,8 +256,9 @@
         </label>
       </div>
 
-      <div id="photoPreviewWrap" class="photo-preview-wrap" hidden>
-        <img id="photoPreview" alt="Photo preview" />
+      <div id="photoPreviewWrap" class="sighting-photo photo-preview-wrap" hidden>
+        <img id="photoPreview" alt="Photo preview" decoding="async" />
+        <span id="photoPreviewUnavailable" class="photo-unavailable" hidden>Photo unavailable</span>
       </div>
 
       <label class="field">
@@ -295,12 +299,12 @@
     </form>
   </dialog>
 
-  <dialog id="accountDialog" class="sighting-dialog account-dialog">
+  <dialog id="accountDialog" class="sighting-dialog account-dialog" aria-labelledby="accountTitle">
     <form id="accountForm">
       <div class="dialog-header">
         <div>
           <p class="eyebrow">ACCOUNT</p>
-          <h1>Sign in</h1>
+          <h1 id="accountTitle">Sign in</h1>
         </div>
         <button class="icon-button" id="closeAccountDialog" type="button" aria-label="Close">×</button>
       </div>
@@ -332,12 +336,12 @@
     </form>
   </dialog>
 
-  <dialog id="reportDialog" class="sighting-dialog report-dialog">
+  <dialog id="reportDialog" class="sighting-dialog report-dialog" aria-labelledby="reportTitle">
     <form id="reportForm">
       <div class="dialog-header">
         <div>
           <p class="eyebrow">REPORT SIGHTING</p>
-          <h1>Report this point</h1>
+          <h1 id="reportTitle">Report this point</h1>
         </div>
         <button class="icon-button" id="closeReportDialog" type="button" aria-label="Close">×</button>
       </div>
@@ -370,13 +374,14 @@
     </form>
   </dialog>
 
-  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js"></script>
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0"></script>
-  <script src="config.js?v=6"></script>
-  <script src="map-utils.js?v=1"></script>
-  <script src="sightings-store.js?v=1"></script>
-  <script src="app-v6.js?v=11"></script>
-  <script src="sticker-carousel.js?v=1"></script>
+  <script src="https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/leaflet.js" defer></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.116.0" defer></script>
+  <script src="config.js?v=6" defer></script>
+  <script src="map-utils.js?v=1" defer></script>
+  <script src="sightings-store.js?v=1" defer></script>
+  <script src="data/photo-previews.js?v=1" defer></script>
+  <script src="app-v6.js?v=12" defer></script>
+  <script src="sticker-carousel.js?v=1" defer></script>
 </body>
 </html>
 

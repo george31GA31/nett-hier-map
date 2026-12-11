@@ -26,6 +26,7 @@
   const LOCAL_REPORTER_KEY = "nett-hier-reporter-token-v1";
   const LOCAL_CREATED_SPOTS_KEY = "nett-hier-created-spots-v1";
   const snapshotRoot = "https://raw.githubusercontent.com/george31GA31/nett-hier-map/main/";
+  const photoPreviews = window.NETT_HIER_PHOTO_PREVIEWS || {};
   const { validateSnapshot, readAllSpots, readCache, writeCache } = window.NETT_HIER_SIGHTINGS;
   let sharedLoaded = false;
   let savedAt = null;
@@ -33,6 +34,10 @@
   let refreshTimer = null;
   let changesWhileLoading = null;
   const MAX_SOURCE_IMAGE_BYTES = 20 * 1024 * 1024;
+  const LOCATION_TIMEOUT_MS = 12000;
+  const SIGHTINGS_TIMEOUT_MS = 20000;
+  const coarsePointer = matchMedia("(pointer: coarse)");
+  const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 
   const DUPLICATE_RADIUS_METRES = 1.5;
   const { distanceMetres, nearbyBounds, normalizeLongitude, ordinal } = window.NETT_HIER_UTILS;
@@ -45,12 +50,16 @@
     duplicateConfirmation: null,
     editingId: null,
     reportingSpotId: null,
+    reportDraftVersion: 0,
     adding: false,
+    placementVersion: 0,
+    adjustingPlacement: false,
     selectedLatLng: null,
-    location: null,
     locationLookupPromise: null,
     spots: [],
     previewUrl: null,
+    pendingPhoto: null,
+    savingSighting: false,
     realtimeChannel: null,
     authSubscription: null,
     user: null,
@@ -66,16 +75,17 @@
     mapView: $("mapView"), statsView: $("statsView"), stickersView: $("stickersView"),
     mapShell: document.querySelector(".map-shell"),
     spotCount: $("spotCount"), addButton: $("addButton"), myLocationButton: $("myLocationButton"),
-    accountButton: $("accountButton"),
+    accountButton: $("accountButton"), locationButtonLabel: $("locationButtonLabel"),
     cancelAddMode: $("cancelAddMode"), addModeNotice: $("addModeNotice"), mapIntro: $("mapIntro"),
+    placementMessage: $("placementMessage"), confirmPlacement: $("confirmPlacement"),
     modeBadge: $("modeBadge"),
     statsTotal: $("statsTotal"), statsCountries: $("statsCountries"), statsTopCountry: $("statsTopCountry"),
     countryRanking: $("countryRanking"),
     dialog: $("sightingDialog"), form: $("sightingForm"), dialogEyebrow: $("dialogEyebrow"),
     dialogTitle: $("dialogTitle"), closeDialog: $("closeDialog"), cancelDialog: $("cancelDialog"),
-    coordinateText: $("coordinateText"), detectedLocation: $("detectedLocation"),
+    coordinateText: $("coordinateText"), detectedLocation: $("detectedLocation"), adjustPlacement: $("adjustPlacement"),
     photoFieldWrap: $("photoFieldWrap"), photoInput: $("photoInput"),
-    photoPreviewWrap: $("photoPreviewWrap"), photoPreview: $("photoPreview"),
+    photoPreviewWrap: $("photoPreviewWrap"), photoPreview: $("photoPreview"), photoPreviewUnavailable: $("photoPreviewUnavailable"),
     dateInput: $("dateInput"), noteInput: $("noteInput"), addedByInput: $("addedByInput"),
     formMessage: $("formMessage"), submitButton: $("submitButton"),
     accountDialog: $("accountDialog"), closeAccountDialog: $("closeAccountDialog"),
@@ -99,7 +109,8 @@
   }
 
   const map = L.map("map", {
-    minZoom: 2, maxZoom: 19, zoomControl: true, worldCopyJump: true
+    minZoom: 2, maxZoom: 19, zoomControl: true, worldCopyJump: true,
+    trackResize: !window.ResizeObserver
   }).setView([22, 7], 2);
 
   L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
@@ -107,6 +118,21 @@
     updateWhenIdle: true, keepBuffer: 2,
     attribution: "&copy; OpenStreetMap contributors"
   }).addTo(map);
+
+  fetch("data/baden-wuerttemberg.geojson")
+    .then(response => {
+      if (!response.ok) throw new Error(`Boundary request failed (${response.status})`);
+      return response.json();
+    })
+    .then(boundary => L.geoJSON(boundary, {
+      interactive: false,
+      smoothFactor: 0.75,
+      style: { color: "#000", weight: 1.5, fillColor: "#ffe100", fillOpacity: 0.5 },
+      attribution: '&copy; <a href="https://www.bkg.bund.de">BKG</a> (2026) ' +
+        '<a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a> · ' +
+        '<a href="https://sgx.geodatenzentrum.de/web_public/gdz/datenquellen/datenquellen_vg25.pdf">Data sources</a> · adapted'
+    }).addTo(map))
+    .catch(error => console.warn("Baden-Württemberg boundary unavailable", error));
 
   // One marker per sighting at every zoom level, including overlapping positions.
   const markerLayer = L.layerGroup().addTo(map);
@@ -120,22 +146,36 @@
     // The 20px pin sits inside a larger, invisible click target. Its tip is at [18,36].
     iconSize: [36,42], iconAnchor: [18,36]
   });
-  const sightingPopup = L.popup({ maxWidth: 250, autoPanPadding: [24,24], offset: [0,-30] });
+  const sightingPopup = L.popup({ maxWidth: 250, autoPanPadding: [16,16], offset: [0,-30] });
   sightingPopup.on("remove", () => {
     setSelectedMarker(popupSelection?.id, false);
     popupSelection = null;
-    els.mapShell.classList.remove("sighting-open");
   });
-  map.on("zoomend", () => {
-    const entry = markerEntries.get(popupSelection?.id);
-    if (entry) showSighting(entry.spot.id, overlappingSightingIds(entry));
-  });
+  map.on("zoomend", refreshSightingPopup);
 
-  const resizeMap = () => requestAnimationFrame(() => map.invalidateSize({ pan: false }));
-  addEventListener("resize", resizeMap, { passive: true });
-  addEventListener("orientationchange", () => setTimeout(resizeMap, 180), { passive: true });
-  if (window.ResizeObserver) new ResizeObserver(resizeMap).observe(els.mapShell);
-  setTimeout(resizeMap, 100);
+  function resizeMap() {
+    if (els.mapView.hidden) return;
+    map.invalidateSize({ debounceMoveend: true });
+    if (popupSelection) {
+      sightingPopup.options.maxHeight = popupMaxHeight();
+      sightingPopup.update();
+    }
+  }
+  if (window.ResizeObserver) new ResizeObserver(resizeMap).observe(map.getContainer());
+
+  const viewport = window.visualViewport;
+  if (viewport) {
+    // Some mobile browsers resize only the visual viewport when the keyboard opens.
+    const updateDialogViewport = () => {
+      if (viewport.scale !== 1) return;
+      const keyboardInset = Math.max(0, window.innerHeight - viewport.height - viewport.offsetTop);
+      document.documentElement.style.setProperty("--visible-height", `${viewport.height}px`);
+      document.documentElement.style.setProperty("--keyboard-inset", `${keyboardInset}px`);
+    };
+    viewport.addEventListener("resize", updateDialogViewport, { passive: true });
+    viewport.addEventListener("scroll", updateDialogViewport, { passive: true });
+    updateDialogViewport();
+  }
 
   function today() {
     const d = new Date();
@@ -144,6 +184,13 @@
   els.dateInput.value = today();
 
   function safeText(v, max) { return String(v || "").trim().slice(0, max); }
+
+  async function withRequestTimeout(request, delay) {
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), delay);
+    try { return await request(controller.signal); }
+    finally { clearTimeout(timer); }
+  }
 
   function getOrCreateReporterToken() {
     try {
@@ -190,15 +237,17 @@
   setStatus(live ? "Connecting to shared map…" : "Demo mode");
 
   function switchView(name) {
+    if (name !== "map" && state.adding) setAdding(true);
     els.mapView.hidden = name !== "map";
     els.statsView.hidden = name !== "stats";
     els.stickersView.hidden = name !== "stickers";
     els.tabButtons.forEach(btn => {
       const active = btn.dataset.view === name;
       btn.classList.toggle("active", active);
-      btn.setAttribute("aria-selected", String(active));
+      if (active) btn.setAttribute("aria-current", "page");
+      else btn.removeAttribute("aria-current");
     });
-    if (name === "map") setTimeout(resizeMap, 20);
+    if (name === "map") resizeMap();
     if (name === "stats") renderStats();
   }
 
@@ -206,52 +255,97 @@
   els.brandHome.addEventListener("click", () => switchView("map"));
 
   function setAdding(on) {
-    state.adding = !!on;
-    els.mapShell.classList.toggle("adding", state.adding);
-    els.addModeNotice.hidden = !state.adding;
-    els.mapIntro.hidden = state.adding;
+    ++state.placementVersion;
+    state.adding = on;
+    state.checkingNearby = false;
+    els.confirmPlacement.disabled = false;
+    els.mapShell.classList.toggle("adding", on);
+    els.addButton.setAttribute("aria-expanded", String(on));
+    els.addModeNotice.hidden = !on;
+    els.mapIntro.hidden = on;
+    if (on) {
+      map.closePopup();
+      els.placementMessage.textContent = placementInstructions();
+    }
+    resizeMap();
+  }
+
+  function placementInstructions() {
+    return coarsePointer.matches
+      ? "Pan and zoom until the crosshair is over the sticker, then use this spot."
+      : "Click the sticker’s location, or center the crosshair and use this spot.";
+  }
+
+  function cancelPlacement() {
+    setAdding(false);
+    if (state.adjustingPlacement) {
+      state.adjustingPlacement = false;
+      openDialog();
+    } else {
+      els.addButton.focus();
+    }
   }
 
   els.addButton.addEventListener("click", () => {
     switchView("map");
-    setAdding(!state.adding);
+    if (!state.adding) setAdding(true);
+    els.confirmPlacement.focus();
   });
-  els.cancelAddMode.addEventListener("click", () => setAdding(false));
+  els.cancelAddMode.addEventListener("click", cancelPlacement);
+  els.confirmPlacement.addEventListener("click", () => {
+    map.stop();
+    openAddAt(map.getCenter());
+  });
+  document.addEventListener("keydown", event => {
+    if (event.key !== "Escape" || !state.adding || els.mapView.hidden || document.querySelector("dialog[open]")) return;
+    event.preventDefault();
+    cancelPlacement();
+  });
 
   map.on("click", e => {
-    if (!state.adding) return;
-    setAdding(false);
-    openAddAt(e.latlng.lat, e.latlng.lng, false);
+    if (!state.adding || state.checkingNearby) return;
+    const event = e.originalEvent;
+    if (event && (coarsePointer.matches || event.pointerType === "touch" ||
+        event.pointerType === "pen" || event.sourceCapabilities?.firesTouchEvents)) return;
+    map.panTo(e.latlng, { animate: false });
+    openAddAt(e.latlng);
   });
 
   els.myLocationButton.addEventListener("click", () => {
     switchView("map");
-    if (!navigator.geolocation) return setStatus("Location is not supported by this browser");
+    if (state.checkingNearby) return;
+    if (!state.adding) setAdding(true);
+    if (!navigator.geolocation) {
+      els.placementMessage.textContent = "Device location is unavailable. Move the map to place the crosshair.";
+      return;
+    }
 
+    const requestVersion = state.placementVersion;
     els.myLocationButton.disabled = true;
-    els.myLocationButton.textContent = "Finding you…";
+    els.locationButtonLabel.textContent = "Finding you…";
     navigator.geolocation.getCurrentPosition(
       pos => {
-        const { latitude: lat, longitude: lng } = pos.coords;
-        map.setView([lat, lng], 16, { animate: true });
         resetLocationButton();
-        setAdding(false);
-        openAddAt(lat, lng, true);
+        if (requestVersion !== state.placementVersion) return;
+        const { latitude: lat, longitude: lng } = pos.coords;
+        map.setView([lat, lng], Math.max(16, map.getZoom()), { animate: false });
+        els.placementMessage.textContent = "Crosshair centered on your device location. Adjust it if needed, then use this spot.";
+        els.confirmPlacement.focus();
       },
       err => {
-        console.error(err);
         resetLocationButton();
-        setStatus(err.code === 1
-          ? "Location permission denied — tap the map instead"
-          : "Could not get your location — tap the map instead");
+        if (requestVersion !== state.placementVersion) return;
+        els.placementMessage.textContent = err.code === 1
+          ? "Location permission denied. Move the map to place the crosshair."
+          : "Could not get your location. Move the map to place the crosshair.";
       },
-      { enableHighAccuracy: true, timeout: 12000, maximumAge: 15000 }
+      { enableHighAccuracy: true, timeout: LOCATION_TIMEOUT_MS, maximumAge: 15000 }
     );
   });
 
   function resetLocationButton() {
     els.myLocationButton.disabled = false;
-    els.myLocationButton.innerHTML = '<span class="location-dot" aria-hidden="true"></span> Plot my location';
+    els.locationButtonLabel.textContent = "Plot my location";
   }
 
   function normalizeCountryCode(value) {
@@ -260,7 +354,7 @@
   }
 
   async function reverseGeocode(lat, lng) {
-    const cacheKey = `${lat.toFixed(4)},${lng.toFixed(4)}`;
+    const cacheKey = `${lat},${lng}`;
     if (state.geocodeCache.has(cacheKey)) return state.geocodeCache.get(cacheKey);
 
     const url = new URL("https://nominatim.openstreetmap.org/reverse");
@@ -271,9 +365,11 @@
     url.searchParams.set("addressdetails", "1");
     url.searchParams.set("accept-language", navigator.language || "en");
 
-    const res = await fetch(url.toString(), { headers: { Accept: "application/json" } });
-    if (!res.ok) throw new Error(`Location lookup failed (${res.status})`);
-    const data = await res.json();
+    const data = await withRequestTimeout(async signal => {
+      const res = await fetch(url, { signal, headers: { Accept: "application/json" } });
+      if (!res.ok) throw new Error(`Location lookup failed (${res.status})`);
+      return res.json();
+    }, LOCATION_TIMEOUT_MS);
     const a = data.address || {};
     const locality = a.city || a.town || a.village || a.municipality || a.county || a.state_district || a.state || "";
     const country = a.country || "";
@@ -288,24 +384,18 @@
   }
 
   function beginLocationLookup(lat, lng) {
-    state.location = null;
+    const draftVersion = state.draftVersion;
     els.detectedLocation.textContent = "Finding location…";
     state.locationLookupPromise = reverseGeocode(lat, lng)
       .then(loc => {
-        if (state.selectedLatLng?.lat === lat && state.selectedLatLng?.lng === lng) {
-          state.location = loc;
-          els.detectedLocation.textContent = loc.place;
-        }
+        if (state.draftVersion === draftVersion) els.detectedLocation.textContent = loc.place;
         return loc;
       })
-      .catch(err => {
-        console.warn(err);
-        const fallback = { place: `${lat.toFixed(5)}, ${lng.toFixed(5)}`, country: null, countryCode: null };
-        if (state.selectedLatLng?.lat === lat && state.selectedLatLng?.lng === lng) {
-          state.location = fallback;
+      .catch(() => {
+        if (state.draftVersion === draftVersion) {
           els.detectedLocation.textContent = "Location name unavailable — coordinates will be saved.";
         }
-        return fallback;
+        return null;
       });
   }
 
@@ -314,19 +404,15 @@
     if (live) {
       // Query the shared data at plotting time, including pins outside the loaded map.
       const bounds = nearbyBounds(lat, lng, DUPLICATE_RADIUS_METRES);
-      spots = [];
-      for (let offset = 0; ; offset += 500) {
+      spots = await readAllSpots((start, end) => withRequestTimeout(signal => {
         let query = db.from("spots").select("*").gte("lat", bounds.south).lte("lat", bounds.north);
         if (bounds.west !== null) {
           query = bounds.west <= bounds.east
             ? query.gte("lng", bounds.west).lte("lng", bounds.east)
             : query.or(`lng.gte.${bounds.west},lng.lte.${bounds.east}`);
         }
-        const result = await query.order("id").range(offset, offset + 499);
-        if (result.error) throw result.error;
-        spots.push(...(result.data || []));
-        if ((result.data || []).length < 500) break;
-      }
+        return query.order("id").range(start, end).abortSignal(signal);
+      }, SIGHTINGS_TIMEOUT_MS));
     }
     return spots.map(spot => ({ spot, distance: distanceMetres({ lat, lng }, spot) }))
       .filter(item => item.distance <= DUPLICATE_RADIUS_METRES + 1e-8)
@@ -340,10 +426,7 @@
     els.duplicatePosition.textContent = `Sticker ${pending.index + 1} of ${pending.items.length} · ${distance.toFixed(1)} metres away`;
     els.duplicatePlace.textContent = spot.place || "Sticker sighting";
     els.duplicateDetails.textContent = `${formatDate(spot.spotted_on)} · Added by ${spot.added_by || "Unknown"}${spot.note ? ` · ${spot.note}` : ""}`;
-    els.duplicatePhoto.hidden = !spot.image_url;
-    els.duplicatePhotoUnavailable.hidden = Boolean(spot.image_url);
-    if (spot.image_url) els.duplicatePhoto.src = spot.image_url;
-    else els.duplicatePhoto.removeAttribute("src");
+    showPhoto(els.duplicatePhoto, els.duplicatePhotoUnavailable, spot, "(max-width: 760px) calc(100vw - 32px), 562px");
   }
 
   function finishDuplicateConfirmation(allow) {
@@ -352,7 +435,7 @@
     state.duplicateConfirmation = null;
     if (typeof els.duplicateDialog.close === "function") els.duplicateDialog.close();
     else els.duplicateDialog.removeAttribute("open");
-    els.duplicatePhoto.removeAttribute("src");
+    clearPhoto(els.duplicatePhoto);
     pending.resolve(allow);
   }
 
@@ -368,10 +451,6 @@
     });
   }
 
-  els.duplicatePhoto.addEventListener("error", () => {
-    els.duplicatePhoto.hidden = true;
-    els.duplicatePhotoUnavailable.hidden = false;
-  });
   els.duplicateSame.addEventListener("click", () => finishDuplicateConfirmation(false));
   els.closeDuplicateDialog.addEventListener("click", () => finishDuplicateConfirmation(false));
   els.duplicateDialog.addEventListener("cancel", e => { e.preventDefault(); finishDuplicateConfirmation(false); });
@@ -386,25 +465,45 @@
     else { showDuplicateCandidate(); els.duplicateSame.focus(); }
   });
 
-  async function openAddAt(lat, lng, fromDevice) {
-    if (state.checkingNearby || els.dialog.open || state.duplicateConfirmation) return;
-    lng = normalizeLongitude(lng);
+  async function openAddAt(position) {
+    if (!state.adding || state.checkingNearby || els.dialog.open || state.duplicateConfirmation) return;
+    const { lat } = position;
+    const lng = normalizeLongitude(position.lng);
     if (!Number.isFinite(lat) || !Number.isFinite(lng) || Math.abs(lat) > 90) return;
+    const placementVersion = ++state.placementVersion;
+    const stillPlacing = () => state.placementVersion === placementVersion;
+    const previousApprovals = state.adjustingPlacement ? new Set(state.approvedNearbyIds) : null;
     state.checkingNearby = true;
-    state.approvedNearbyIds.clear();
+    els.confirmPlacement.disabled = true;
+    els.placementMessage.textContent = "Checking for nearby stickers…";
     try {
       const nearby = await findNearbySpots(lat, lng);
-      if (!await confirmNearbySpots(nearby)) return;
-      prepareAddAt(lat, lng, fromDevice);
+      if (!stillPlacing()) return;
+      state.approvedNearbyIds.clear();
+      const approved = await confirmNearbySpots(nearby);
+      if (!stillPlacing()) return;
+      if (!approved) {
+        if (previousApprovals) state.approvedNearbyIds = previousApprovals;
+        cancelPlacement();
+        return;
+      }
+      setAdding(false);
+      prepareAddAt(lat, lng);
     } catch (err) {
-      console.error(err);
-      setStatus("Could not check nearby stickers. Please try plotting again.");
+      if (!stillPlacing()) return;
+      if (previousApprovals) state.approvedNearbyIds = previousApprovals;
+      const message = "Could not check nearby stickers. Please try plotting again.";
+      els.placementMessage.textContent = "Use this spot to retry, or move the map.";
+      setStatus(message);
     } finally {
-      state.checkingNearby = false;
+      if (stillPlacing()) {
+        state.checkingNearby = false;
+        els.confirmPlacement.disabled = false;
+      }
     }
   }
 
-  function prepareAddAt(lat, lng, fromDevice) {
+  function prepareAddAt(lat, lng) {
     state.draftVersion += 1;
     state.mode = "add";
     state.editingId = null;
@@ -415,12 +514,14 @@
     els.submitButton.textContent = "Add to the map";
     els.photoFieldWrap.hidden = false;
     els.photoInput.required = true;
-    els.form.reset();
-    els.dateInput.value = today();
-    els.photoPreviewWrap.hidden = true;
-    els.coordinateText.textContent = fromDevice
-      ? `Using your device location: ${lat.toFixed(5)}, ${lng.toFixed(5)}.`
-      : `Pinned at ${lat.toFixed(5)}, ${lng.toFixed(5)}.`;
+    els.adjustPlacement.hidden = false;
+    if (!state.adjustingPlacement) {
+      els.form.reset();
+      els.dateInput.value = today();
+      clearPhotoPreview();
+    }
+    state.adjustingPlacement = false;
+    els.coordinateText.textContent = `Pinned at ${lat.toFixed(5)}, ${lng.toFixed(5)}.`;
     beginLocationLookup(lat, lng);
     openDialog();
   }
@@ -450,16 +551,17 @@
     els.submitButton.textContent = "Save changes";
     els.photoFieldWrap.hidden = true;
     els.photoInput.required = false;
+    els.adjustPlacement.hidden = true;
     els.formMessage.textContent = "";
     els.noteInput.value = spot.note || "";
     els.dateInput.value = spot.spotted_on || today();
     els.addedByInput.value = spot.added_by || "";
     els.coordinateText.textContent = `Pinned at ${Number(spot.lat).toFixed(5)}, ${Number(spot.lng).toFixed(5)}.`;
 
-    els.photoPreview.src = spot.image_url;
-    els.photoPreviewWrap.hidden = !spot.image_url;
+    els.photoPreviewWrap.hidden = false;
+    showPhoto(els.photoPreview, els.photoPreviewUnavailable, spot, "(max-width: 760px) calc(100vw - 32px), 562px");
 
-    beginLocationLookup(Number(spot.lat), Number(spot.lng));
+    els.detectedLocation.textContent = spot.place || "Coordinates only";
     openDialog();
   }
 
@@ -467,39 +569,59 @@
     els.formMessage.textContent = "";
     els.formMessage.classList.remove("success");
     els.submitButton.disabled = false;
+    els.adjustPlacement.disabled = false;
+    els.photoInput.disabled = false;
     if (typeof els.dialog.showModal === "function") els.dialog.showModal();
     else els.dialog.setAttribute("open", "");
   }
 
   function closeDialog() {
+    if (state.savingSighting) return;
     state.draftVersion += 1;
     finishDuplicateConfirmation(false);
-    if (state.previewUrl) {
-      URL.revokeObjectURL(state.previewUrl);
-      state.previewUrl = null;
-    }
     els.form.reset();
-    els.photoPreviewWrap.hidden = true;
-    els.photoPreview.removeAttribute("src");
+    clearPhotoPreview();
     els.dateInput.value = today();
     state.selectedLatLng = null;
-    state.location = null;
     state.locationLookupPromise = null;
     state.editingId = null;
+    state.adjustingPlacement = false;
     state.approvedNearbyIds.clear();
+    hideSightingDialog();
+  }
+
+  function hideSightingDialog() {
     if (typeof els.dialog.close === "function") els.dialog.close();
     else els.dialog.removeAttribute("open");
   }
 
   els.closeDialog.addEventListener("click", closeDialog);
   els.cancelDialog.addEventListener("click", closeDialog);
-  els.dialog.addEventListener("click", e => { if (e.target === els.dialog) closeDialog(); });
   els.dialog.addEventListener("cancel", e => { e.preventDefault(); closeDialog(); });
 
+  els.adjustPlacement.addEventListener("click", () => {
+    if (state.mode !== "add" || !state.selectedLatLng || els.submitButton.disabled) return;
+    state.adjustingPlacement = true;
+    hideSightingDialog();
+    setAdding(true);
+    map.panTo(state.selectedLatLng, { animate: false });
+    els.confirmPlacement.focus();
+  });
+
+  function clearPhotoPreview() {
+    clearPhoto(els.photoPreview);
+    if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
+    state.previewUrl = null;
+    state.pendingPhoto = null;
+    els.photoPreviewWrap.hidden = true;
+  }
+
   els.photoInput.addEventListener("change", () => {
+    clearPhotoPreview();
+    els.formMessage.textContent = "";
     const file = els.photoInput.files?.[0];
     if (!file) return;
-    if (!file.type.startsWith("image/")) {
+    if (file.type && !file.type.startsWith("image/")) {
       els.formMessage.textContent = "Please choose an image file.";
       els.photoInput.value = "";
       return;
@@ -509,8 +631,14 @@
       els.photoInput.value = "";
       return;
     }
-    if (state.previewUrl) URL.revokeObjectURL(state.previewUrl);
     state.previewUrl = URL.createObjectURL(file);
+    els.photoPreview.hidden = false;
+    els.photoPreviewUnavailable.hidden = true;
+    els.photoPreview.onerror = () => {
+      clearPhotoPreview();
+      els.photoInput.value = "";
+      els.formMessage.textContent = "This browser could not read the photo. Please choose a JPEG or another supported image.";
+    };
     els.photoPreview.src = state.previewUrl;
     els.photoPreviewWrap.hidden = false;
   });
@@ -527,14 +655,15 @@
 
   async function imageToBlob(file, maxDimension = 1800, quality = 0.82) {
     const img = await loadImage(file);
-    const scale = Math.min(1, maxDimension / Math.max(img.width, img.height));
+    const scale = Math.min(1, maxDimension / Math.max(img.naturalWidth, img.naturalHeight));
     const canvas = document.createElement("canvas");
-    canvas.width = Math.max(1, Math.round(img.width * scale));
-    canvas.height = Math.max(1, Math.round(img.height * scale));
+    canvas.width = Math.max(1, Math.round(img.naturalWidth * scale));
+    canvas.height = Math.max(1, Math.round(img.naturalHeight * scale));
     const ctx = canvas.getContext("2d", { alpha: false });
     if (!ctx) throw new Error("Could not process image.");
     ctx.fillStyle = "#fff";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.imageSmoothingQuality = "high";
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     return new Promise((resolve, reject) => canvas.toBlob(
       blob => blob ? resolve(blob) : reject(new Error("Could not process image.")),
@@ -542,10 +671,16 @@
     ));
   }
 
+  function setSightingSaving(saving) {
+    state.savingSighting = saving;
+    els.cancelDialog.disabled = saving;
+    els.closeDialog.disabled = saving;
+  }
+
   els.form.addEventListener("submit", async e => {
     e.preventDefault();
     if (els.submitButton.disabled) return;
-    const draftVersion = state.draftVersion;
+    const { draftVersion, mode, editingId } = state;
     const submissionUserId = signedInUserId();
     const isCurrentDraft = () => state.draftVersion === draftVersion && els.dialog.open;
     const lat = Number(state.selectedLatLng?.lat);
@@ -559,78 +694,87 @@
     }
 
     const file = els.photoInput.files?.[0];
-    if (state.mode === "add" && !file) {
+    if (mode === "add" && !file) {
       els.formMessage.textContent = "A photo is required.";
       return;
     }
-    if (file && (!file.type.startsWith("image/") || file.size > MAX_SOURCE_IMAGE_BYTES)) {
+    if (file && ((file.type && !file.type.startsWith("image/")) || file.size > MAX_SOURCE_IMAGE_BYTES)) {
       els.formMessage.textContent = "Please choose a valid image under 20 MB.";
       return;
     }
 
+    const details = {
+      note: safeText(els.noteInput.value, 500) || null,
+      spotted_on: els.dateInput.value || today(),
+      added_by: addedBy
+    };
     els.submitButton.disabled = true;
-    els.submitButton.textContent = state.mode === "edit" ? "Saving…" : "Uploading…";
+    els.adjustPlacement.disabled = true;
+    els.photoInput.disabled = true;
+    els.submitButton.textContent = mode === "edit" ? "Saving…" : "Checking location…";
 
     try {
-      if (state.mode === "add") {
+      if (!live) throw new Error("Connect to the live map before saving a sighting.");
+      let loc;
+      if (mode === "add") {
         const nearby = await findNearbySpots(lat, lng);
         if (!isCurrentDraft()) return;
         if (!await confirmNearbySpots(nearby)) {
           if (isCurrentDraft()) closeDialog();
           return;
         }
+        if (!isCurrentDraft()) return;
+        loc = await state.locationLookupPromise;
       }
-      const loc = state.locationLookupPromise ? await state.locationLookupPromise : state.location;
-      if (!isCurrentDraft() || !state.selectedLatLng) return;
+      if (!isCurrentDraft()) return;
       if (signedInUserId() !== submissionUserId) throw new Error("Your account changed. Please submit again.");
-      const common = {
-        place: loc?.place || `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
-        country: loc?.country || null,
-        country_code: normalizeCountryCode(loc?.countryCode),
-        note: safeText(els.noteInput.value, 500) || null,
-        spotted_on: els.dateInput.value || today(),
-        added_by: addedBy
-      };
 
-      if (state.mode === "edit") {
-        if (!live) throw new Error("Editing requires the live shared map.");
-        const spot = state.spots.find(s => s.id === state.editingId);
+      if (mode === "edit") {
+        const spot = state.spots.find(s => s.id === editingId);
         if (!spot || !isOwnedByCurrentUser(spot)) throw new Error("You can only edit your own sightings.");
 
+        setSightingSaving(true);
         const result = await db
           .from("spots")
-          .update(common)
-          .eq("id", state.editingId)
-          .eq("owner_id", signedInUserId())
+          .update(details)
+          .eq("id", editingId)
+          .eq("owner_id", submissionUserId)
           .select("*")
           .single();
 
         if (result.error) throw result.error;
-        replaceSpot(result.data);
+        upsertSpot(result.data);
         if (!isCurrentDraft()) return;
         els.formMessage.textContent = "Updated!";
         els.formMessage.classList.add("success");
       } else {
-        if (!live) throw new Error("Connect Supabase before adding shared sightings.");
-
-        const compressed = await imageToBlob(file);
-        if (!isCurrentDraft()) return;
+        els.submitButton.textContent = "Uploading…";
+        let uploaded = state.pendingPhoto;
+        if (!uploaded || uploaded.file !== file || uploaded.userId !== submissionUserId) {
+          const compressed = await imageToBlob(file);
+          if (!isCurrentDraft()) return;
+          if (signedInUserId() !== submissionUserId) throw new Error("Your account changed. Please submit again.");
+          if (compressed.size > 6 * 1024 * 1024) throw new Error("That image is still too large after processing.");
+          const fileName = `${Date.now()}-${crypto.randomUUID()}.jpg`;
+          const bucket = db.storage.from(config.photoBucket || "sticker-photos");
+          setSightingSaving(true);
+          const upload = await bucket.upload(fileName, compressed, {
+            contentType: "image/jpeg", cacheControl: "31536000", upsert: false
+          });
+          if (upload.error) throw upload.error;
+          uploaded = { file, userId: submissionUserId, url: bucket.getPublicUrl(fileName).data.publicUrl };
+          state.pendingPhoto = uploaded;
+        }
         if (signedInUserId() !== submissionUserId) throw new Error("Your account changed. Please submit again.");
-        if (compressed.size > 6 * 1024 * 1024) throw new Error("That image is still too large after processing.");
-        const fileName = `${Date.now()}-${crypto.randomUUID()}.jpg`;
-        const bucket = config.photoBucket || "sticker-photos";
-        const upload = await db.storage.from(bucket).upload(fileName, compressed, {
-          contentType: "image/jpeg", cacheControl: "31536000", upsert: false
-        });
-        if (upload.error) throw upload.error;
-        if (!isCurrentDraft()) return;
-        if (signedInUserId() !== submissionUserId) throw new Error("Your account changed. Please submit again.");
-        const imageUrl = db.storage.from(bucket).getPublicUrl(fileName).data.publicUrl;
 
+        setSightingSaving(true);
         const result = await db.from("spots").insert({
-          lat, lng, ...common,
+          lat, lng, ...details,
+          place: loc?.place || `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+          country: loc?.country || null,
+          country_code: normalizeCountryCode(loc?.countryCode),
           sticker_type: "nett_hier",
-          image_url: imageUrl,
+          image_url: uploaded.url,
           owner_id: submissionUserId
         }).select("*").single();
         if (result.error) throw result.error;
@@ -646,7 +790,7 @@
         if (!isCurrentDraft()) return;
         closeDialog();
         switchView("map");
-        map.setView([lat, lng], Math.max(map.getZoom(), 11), { animate: true });
+        map.setView([lat, lng], Math.max(map.getZoom(), 11), { animate: !reducedMotion.matches });
       }, 400);
     } catch (err) {
       console.error(err);
@@ -654,7 +798,13 @@
       els.formMessage.classList.remove("success");
       els.formMessage.textContent = friendlyError(err, "Something went wrong.");
       els.submitButton.disabled = false;
-      els.submitButton.textContent = state.mode === "edit" ? "Save changes" : "Add to the map";
+      els.submitButton.textContent = mode === "edit" ? "Save changes" : "Add to the map";
+    } finally {
+      if (isCurrentDraft()) {
+        setSightingSaving(false);
+        els.photoInput.disabled = false;
+        els.adjustPlacement.disabled = els.submitButton.disabled;
+      }
     }
   });
 
@@ -663,13 +813,13 @@
   });
   function formatDate(value) {
     if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return "Date not supplied";
-    const [y,m,d] = value.split("-").map(Number);
-    return sightingDateFormat.format(new Date(Date.UTC(y,m-1,d)));
+    const date = new Date(`${value}T00:00:00Z`);
+    if (!Number.isFinite(date.getTime()) || date.toISOString().slice(0, 10) !== value) return "Date not supplied";
+    return sightingDateFormat.format(date);
   }
 
   function friendlyError(err, fallback) {
     const message = String(err?.message || "");
-    if (err?.code === "23505" || /duplicate key/i.test(message)) return "You have already reported this sighting.";
     if (/row-level security|permission denied/i.test(message)) return "You do not have permission to do that.";
     return safeText(message, 220) || fallback;
   }
@@ -702,6 +852,7 @@
 
   function openReport(spot) {
     if (!spot?.id || isOwnedByCurrentUser(spot) || state.localCreatedSpotIds.has(spot.id)) return;
+    ++state.reportDraftVersion;
     state.reportingSpotId = spot.id;
     els.reportForm.reset();
     els.otherReportField.hidden = true;
@@ -715,6 +866,7 @@
   }
 
   function closeReportDialog() {
+    ++state.reportDraftVersion;
     state.reportingSpotId = null;
     els.reportForm.reset();
     els.otherReportField.hidden = true;
@@ -732,10 +884,13 @@
   els.closeReportDialog.addEventListener("click", closeReportDialog);
   els.cancelReport.addEventListener("click", closeReportDialog);
   els.reportDialog.addEventListener("click", e => { if (e.target === els.reportDialog) closeReportDialog(); });
+  els.reportDialog.addEventListener("cancel", e => { e.preventDefault(); closeReportDialog(); });
 
   els.reportForm.addEventListener("submit", async e => {
     e.preventDefault();
-    if (!live || !state.reportingSpotId) return;
+    if (!live || !state.reportingSpotId || els.submitReport.disabled) return;
+    const reportDraftVersion = state.reportDraftVersion;
+    const isCurrentReport = () => state.reportDraftVersion === reportDraftVersion;
 
     const reason = safeText(els.reportReason.value, 80);
     if (!REPORT_REASONS.has(reason)) {
@@ -762,37 +917,102 @@
       };
       const result = await db.from("spot_reports").insert(payload);
       if (result.error) throw result.error;
+      if (!isCurrentReport()) return;
       els.reportMessage.textContent = "Report submitted. The sighting has not been changed.";
       els.reportMessage.classList.add("success");
       els.submitReport.textContent = "Submitted";
-      setTimeout(closeReportDialog, 700);
+      setTimeout(() => { if (isCurrentReport()) closeReportDialog(); }, 700);
     } catch (err) {
-      console.error(err);
+      if (!isCurrentReport()) return;
       els.reportMessage.classList.remove("success");
-      els.reportMessage.textContent = friendlyError(err, "Could not submit that report.");
+      els.reportMessage.textContent = err?.code === "23505"
+        ? "You have already reported this sighting."
+        : friendlyError(err, "Could not submit that report.");
       els.submitReport.disabled = false;
       els.submitReport.textContent = "Submit report";
     }
   });
 
+  function safePhotoUrl(value) {
+    if (typeof value !== "string" || !value) return null;
+    try {
+      const url = new URL(value);
+      return ["https:", "http:"].includes(url.protocol) && !url.username && !url.password ? url.href : null;
+    } catch {
+      return null;
+    }
+  }
+
+  function clearPhoto(img) {
+    img.onerror = null;
+    img.removeAttribute("srcset");
+    img.removeAttribute("src");
+  }
+
+  function showPhoto(img, unavailable, spot, sizes, originalLink) {
+    clearPhoto(img);
+    const original = safePhotoUrl(spot.image_url);
+    const candidates = [...new Set([
+      safePhotoUrl(spot.backup_image_url), original,
+      backupPhotoUrl(spot, document.baseURI), backupPhotoUrl(spot, snapshotRoot)
+    ].filter(Boolean))];
+    const previews = original ? photoPreviews[original] : null;
+    img.referrerPolicy = "no-referrer";
+    img.hidden = false;
+    unavailable.hidden = true;
+
+    function setOriginalLink(url) {
+      if (!originalLink) return;
+      originalLink.hidden = !url;
+      if (url) originalLink.href = url;
+      else originalLink.removeAttribute("href");
+    }
+
+    function nextOriginal() {
+      img.removeAttribute("srcset");
+      const url = candidates.shift();
+      setOriginalLink(url);
+      if (url) {
+        img.src = url;
+      } else {
+        clearPhoto(img);
+        img.hidden = true;
+        unavailable.hidden = false;
+      }
+    }
+
+    img.onerror = () => { if (img.isConnected) nextOriginal(); };
+    if (previews?.length) {
+      setOriginalLink(candidates[0]);
+      img.sizes = sizes;
+      img.srcset = previews.map(({ file, width }) => `data/previews/${file} ${width}w`).join(", ");
+      img.src = `data/previews/${previews[0].file}`;
+    } else {
+      nextOriginal();
+    }
+  }
+
   function buildPopup(spot) {
     const card = document.createElement("div");
     card.className = "popup-card";
 
-    if (spot.image_url) {
-      const img = document.createElement("img");
-      img.alt = spot.place ? `Sticker sighting in ${spot.place}` : "Sticker sighting";
-      img.loading = "lazy";
-      img.addEventListener("load", () => {
-        if (sightingPopup.getContent() === card) sightingPopup.update();
-      });
-      img.addEventListener("error", () => {
-        const backup = backupPhotoUrl(spot);
-        if (backup && img.src !== backup) img.src = backup;
-      }, { once: true });
-      img.src = spot.image_url;
-      card.appendChild(img);
-    }
+    const photo = document.createElement("div");
+    photo.className = "sighting-photo";
+    const img = document.createElement("img");
+    img.alt = spot.place ? `Sticker sighting in ${spot.place}` : "Sticker sighting";
+    img.decoding = "async";
+    img.fetchPriority = "high";
+    const unavailable = document.createElement("span");
+    unavailable.className = "photo-unavailable";
+    unavailable.textContent = "Photo unavailable";
+    const originalLink = document.createElement("a");
+    originalLink.className = "popup-photo-link";
+    originalLink.textContent = "View full photo";
+    originalLink.target = "_blank";
+    originalLink.rel = "noopener noreferrer";
+    photo.append(img, unavailable);
+    card.append(photo, originalLink);
+    showPhoto(img, unavailable, spot, "(max-width: 369px) 65vw, 240px", originalLink);
 
     const title = document.createElement("strong");
     title.textContent = spot.place || "Nett hier. spotted here";
@@ -877,7 +1097,7 @@
   function overlappingSightingIds(entry) {
     const origin = map.latLngToLayerPoint(entry.marker.getLatLng());
     const ids = [entry.spot.id];
-    const coarse = matchMedia("(pointer: coarse)").matches;
+    const coarse = coarsePointer.matches;
     // Compare screen-space targets, never change or spread stored coordinates.
     const width = coarse ? 44 : 36, height = coarse ? 50 : 42;
     markerEntries.forEach(other => {
@@ -888,14 +1108,22 @@
     return ids;
   }
 
+  function popupMaxHeight() {
+    return Math.max(52, map.getSize().y - 94);
+  }
+
   function showSighting(id, ids, focusControl) {
     const entry = markerEntries.get(id);
     if (!entry) return;
     ids = ids.filter(candidate => markerEntries.has(candidate));
+    const displayedSpots = ids.map(candidate => markerEntries.get(candidate).spot);
+    const owned = isOwnedByCurrentUser(entry.spot);
+    if (popupSelection?.id === id && popupSelection.owned === owned &&
+        displayedSpots.length === popupSelection.spots.length &&
+        displayedSpots.every((spot, index) => spot === popupSelection.spots[index])) return;
     setSelectedMarker(popupSelection?.id, false);
-    popupSelection = { id, ids };
+    popupSelection = { id, ids, spots: displayedSpots, owned };
     setSelectedMarker(id, true);
-    els.mapShell.classList.add("sighting-open");
 
     // Build only the open popup, including its photo and current ownership actions.
     const card = buildPopup(entry.spot);
@@ -943,7 +1171,7 @@
       card.prepend(navigation);
     }
 
-    sightingPopup.options.maxHeight = Math.max(160, map.getSize().y - 90);
+    sightingPopup.options.maxHeight = popupMaxHeight();
     sightingPopup.setLatLng(entry.marker.getLatLng()).setContent(card).openOn(map);
     if (focusControl) {
       const control = focusControl === "select" ? "select" : `[data-direction="${focusControl}"]`;
@@ -993,7 +1221,9 @@
         const marker = L.marker(position, { icon: markerIcon, riseOnHover: true });
         const entry = { spot, marker };
         markerEntries.set(spot.id, entry);
-        const open = () => showSighting(entry.spot.id, overlappingSightingIds(entry));
+        const open = () => {
+          if (!state.adding) showSighting(entry.spot.id, overlappingSightingIds(entry));
+        };
         marker.on("click", open);
         marker.on("keydown", event => {
           if (event.originalEvent?.key !== "Enter" && event.originalEvent?.key !== " ") return;
@@ -1008,7 +1238,7 @@
     }
     addBatch();
     updateCount();
-    renderStats();
+    if (!els.statsView.hidden) renderStats();
   }
 
   function upsertSpot(spot) {
@@ -1019,8 +1249,6 @@
     renderMarkers();
     cacheCurrentSpots();
   }
-
-  function replaceSpot(spot) { upsertSpot(spot); }
 
   function removeSpot(id) {
     changesWhileLoading?.set(id, null);
@@ -1209,9 +1437,9 @@
     }
   }
 
-  function backupPhotoUrl(spot) {
-    return /^[0-9a-f-]{36}$/i.test(spot.id)
-      ? new URL(`data/photos/${spot.id}.jpg`, snapshotRoot).href : null;
+  function backupPhotoUrl(spot, root) {
+    return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(spot.id)
+      ? new URL(`data/photos/${spot.id}.jpg`, root).href : null;
   }
 
   function cacheCurrentSpots() {
@@ -1226,11 +1454,12 @@
       : "Sightings temporarily unavailable · reconnecting…";
   }
 
-  function showSaved(snapshot, useBackupPhotos = false) {
+  function showSaved(snapshot, backupRoot) {
     if (sharedLoaded || (savedAt && Date.parse(savedAt) >= Date.parse(snapshot.syncedAt))) return;
     savedAt = snapshot.syncedAt;
-    state.spots = snapshot.spots.map(spot => useBackupPhotos
-      ? { ...spot, image_url: backupPhotoUrl(spot) || spot.image_url } : spot);
+    state.spots = backupRoot
+      ? snapshot.spots.map(spot => ({ ...spot, backup_image_url: backupPhotoUrl(spot, backupRoot) }))
+      : snapshot.spots;
     renderMarkers();
     setStatus(savedStatus());
   }
@@ -1241,11 +1470,14 @@
       if (cached) showSaved(cached);
     } catch {}
     // The GitHub copy is updated daily, independently of visits or Pages rebuilds.
-    for (const url of [new URL("data/sightings.json", snapshotRoot).href, "data/sightings.json"]) {
+    for (const root of [snapshotRoot, document.baseURI]) {
       try {
-        const response = await fetch(url, { cache: "no-store", signal: AbortSignal.timeout(12000) });
-        if (!response.ok) throw new Error("Backup unavailable");
-        showSaved(validateSnapshot(await response.json(), config.supabaseUrl), true);
+        const snapshot = await withRequestTimeout(async signal => {
+          const response = await fetch(new URL("data/sightings.json", root), { cache: "no-store", signal });
+          if (!response.ok) throw new Error("Backup unavailable");
+          return validateSnapshot(await response.json(), config.supabaseUrl);
+        }, LOCATION_TIMEOUT_MS);
+        showSaved(snapshot, root);
         return;
       } catch {}
     }
@@ -1272,9 +1504,9 @@
     changesWhileLoading = new Map();
     loadingSpots = (async () => {
       try {
-        const spots = await readAllSpots((start, end) => db.from("spots").select("*")
+        const spots = await readAllSpots((start, end) => withRequestTimeout(signal => db.from("spots").select("*")
           .order("created_at", { ascending: false }).order("id", { ascending: true })
-          .range(start, end).abortSignal(AbortSignal.timeout(20000)));
+          .range(start, end).abortSignal(signal), SIGHTINGS_TIMEOUT_MS));
         const complete = new Map(spots.map(spot => [spot.id, spot]));
         changesWhileLoading.forEach((spot, id) => spot ? complete.set(id, spot) : complete.delete(id));
         state.spots = [...complete.values()];
