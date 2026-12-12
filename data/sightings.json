@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "projectUrl": "https://ukkvukdzmdzpertbjjnp.supabase.co",
-  "syncedAt": "2026-12-11T02:46:10.804Z",
+  "syncedAt": "2026-12-12T02:38:53.846Z",
   "spots": [
     {
       "id": "013d977b-f9bc-4a87-a4b2-be86876413ce",
@@ -43,6 +43,20 @@
       "spotted_on": "2026-09-13",
       "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1789293656085-1cda4b52-6364-4bd8-93fb-8481abcbcf36.jpg",
       "created_at": "2026-09-13T10:00:48.903063+00:00",
+      "added_by": "George"
+    },
+    {
+      "id": "0c4a784d-3393-4c58-9b76-edcd4afe8b0a",
+      "lat": 8.53403487459648,
+      "lng": -82.8386941552162,
+      "place": "Progreso, Panama",
+      "country": "Panama",
+      "country_code": "PA",
+      "sticker_type": "nett_hier",
+      "note": null,
+      "spotted_on": "2026-12-11",
+      "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1796992142781-421e8805-91e5-4b5f-a880-2ea4c8a13c3d.jpg",
+      "created_at": "2026-12-11T12:28:23.88239+00:00",
       "added_by": "George"
     },
     {
@@ -310,6 +324,20 @@
       "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1791133238877-af089f4c-d8c9-4460-8e29-dd6491ff46d2.jpg",
       "created_at": "2026-10-04T17:00:24.566966+00:00",
       "added_by": "George"
+    },
+    {
+      "id": "4ce5c95f-13d8-47b5-b2d7-ad06a5f2cf02",
+      "lat": 8.84167188261176,
+      "lng": -82.4759110799899,
+      "place": "Los Naranjos, Panama",
+      "country": "Panama",
+      "country_code": "PA",
+      "sticker_type": "nett_hier",
+      "note": null,
+      "spotted_on": "2026-12-11",
+      "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1797029824484-7eb21238-2666-4882-b775-b52f53b82de5.jpg",
+      "created_at": "2026-12-11T22:56:19.798645+00:00",
+      "added_by": "Brandi"
     },
     {
       "id": "571bff41-7774-41ff-b8c0-3f74187a5b8a",
@@ -855,6 +883,20 @@
       "spotted_on": "2026-09-18",
       "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1791133783661-4c976277-a8c1-44f6-a346-2926f9bd1528.jpg",
       "created_at": "2026-10-04T17:09:29.242235+00:00",
+      "added_by": "George"
+    },
+    {
+      "id": "cf0dbc13-1c19-4da1-ae1f-ee6326da9c33",
+      "lat": 9.38821767213149,
+      "lng": -84.1444802284241,
+      "place": "Quepos, Costa Rica",
+      "country": "Costa Rica",
+      "country_code": "CR",
+      "sticker_type": "nett_hier",
+      "note": null,
+      "spotted_on": "2026-12-11",
+      "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1796992219673-6b14c95d-92d3-462d-9ea5-e3db1cc1789b.jpg",
+      "created_at": "2026-12-11T12:29:39.806237+00:00",
       "added_by": "George"
     },
     {
