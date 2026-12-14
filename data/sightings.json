@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "projectUrl": "https://ukkvukdzmdzpertbjjnp.supabase.co",
-  "syncedAt": "2026-12-13T01:20:29.572Z",
+  "syncedAt": "2026-12-14T01:10:40.261Z",
   "spots": [
     {
       "id": "013d977b-f9bc-4a87-a4b2-be86876413ce",
@@ -326,6 +326,20 @@
       "added_by": "George"
     },
     {
+      "id": "458d5f0c-f883-42d5-be65-106a8670f4a8",
+      "lat": 8.95321197592514,
+      "lng": -79.5354545116425,
+      "place": "Panama City, Panama",
+      "country": "Panama",
+      "country_code": "PA",
+      "sticker_type": "nett_hier",
+      "note": null,
+      "spotted_on": "2026-12-13",
+      "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1797183344955-5a2245cd-a6ba-4f4a-b65d-c71d06d29529.jpg",
+      "created_at": "2026-12-13T17:34:57.910529+00:00",
+      "added_by": "George"
+    },
+    {
       "id": "4ce5c95f-13d8-47b5-b2d7-ad06a5f2cf02",
       "lat": 8.84167188261176,
       "lng": -82.4759110799899,
@@ -491,6 +505,20 @@
       "spotted_on": "2026-06-30",
       "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1788894863531-f8d61a8a-6d14-434c-866b-b08eadfd74c5.jpg",
       "created_at": "2026-09-08T19:15:20.735335+00:00",
+      "added_by": "George"
+    },
+    {
+      "id": "7bc8f037-ea02-475e-81ed-95dda80d800c",
+      "lat": 8.95133698821268,
+      "lng": -79.5334884524345,
+      "place": "Panama City, Panama",
+      "country": "Panama",
+      "country_code": "PA",
+      "sticker_type": "nett_hier",
+      "note": null,
+      "spotted_on": "2026-12-13",
+      "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1797183299696-5a589852-06b3-44bb-bbb6-03714cfbf713.jpg",
+      "created_at": "2026-12-13T17:34:12.869913+00:00",
       "added_by": "George"
     },
     {
@@ -981,6 +1009,20 @@
       "spotted_on": "2026-09-11",
       "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1789133129702-04f056b2-efff-4a38-af86-e8c9e1c2995c.jpg",
       "created_at": "2026-09-11T13:25:21.970296+00:00",
+      "added_by": "George"
+    },
+    {
+      "id": "eab1fd7b-e5ca-4345-ac73-7a75b8237ba2",
+      "lat": 8.95361382083272,
+      "lng": -79.536160826683,
+      "place": "Panama City, Panama",
+      "country": "Panama",
+      "country_code": "PA",
+      "sticker_type": "nett_hier",
+      "note": null,
+      "spotted_on": "2026-12-13",
+      "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1797183399182-afe2e78c-45d6-4c39-8542-b4a04f4fa196.jpg",
+      "created_at": "2026-12-13T17:35:51.954592+00:00",
       "added_by": "George"
     },
     {
