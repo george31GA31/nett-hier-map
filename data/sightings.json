@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "projectUrl": "https://ukkvukdzmdzpertbjjnp.supabase.co",
-  "syncedAt": "2026-12-20T15:20:08.295Z",
+  "syncedAt": "2026-12-21T19:15:09.632Z",
   "spots": [
     {
       "id": "013d977b-f9bc-4a87-a4b2-be86876413ce",
@@ -295,6 +295,20 @@
       "spotted_on": "2026-06-30",
       "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1788894993384-01770923-7df3-46ce-8456-205266acc27a.jpg",
       "created_at": "2026-09-08T19:17:30.321664+00:00",
+      "added_by": "George"
+    },
+    {
+      "id": "3f5c58f8-f6a0-42cb-ba43-40353b62f05f",
+      "lat": 10.419133282384,
+      "lng": -75.5457593280396,
+      "place": "Cartagena, Colombia",
+      "country": "Colombia",
+      "country_code": "CO",
+      "sticker_type": "nett_hier",
+      "note": null,
+      "spotted_on": "2026-12-21",
+      "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1797875026881-8158212f-c23c-4c19-b902-d63652fd23db.jpg",
+      "created_at": "2026-12-21T17:42:55.289162+00:00",
       "added_by": "George"
     },
     {
