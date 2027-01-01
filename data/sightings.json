@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "projectUrl": "https://ukkvukdzmdzpertbjjnp.supabase.co",
-  "syncedAt": "2026-12-31T17:23:37.195Z",
+  "syncedAt": "2027-01-01T17:37:07.187Z",
   "spots": [
     {
       "id": "013d977b-f9bc-4a87-a4b2-be86876413ce",
@@ -197,6 +197,20 @@
       "spotted_on": "2026-09-19",
       "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1789815954914-e5d00113-77d3-43c1-bec2-816b4211ec76.jpg",
       "created_at": "2026-09-19T11:05:45.585082+00:00",
+      "added_by": "George"
+    },
+    {
+      "id": "283d0839-d14b-4e0c-b770-e3c08c464138",
+      "lat": 11.3286739998512,
+      "lng": -73.9644892807611,
+      "place": "Santa Marta, Colombia",
+      "country": "Colombia",
+      "country_code": "CO",
+      "sticker_type": "nett_hier",
+      "note": null,
+      "spotted_on": "2026-12-30",
+      "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1798746688800-062b28e5-eec5-440e-9dbf-264b8a6fdfc0.jpg",
+      "created_at": "2026-12-31T19:50:30.381185+00:00",
       "added_by": "George"
     },
     {
@@ -1177,6 +1191,20 @@
       "spotted_on": "2026-07-01",
       "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1788895094051-776d29f3-5acc-4f65-996b-27f87596238c.jpg",
       "created_at": "2026-09-08T19:19:11.352051+00:00",
+      "added_by": "George"
+    },
+    {
+      "id": "ff76d97b-01c9-4c0c-bdd8-a9b750c7f334",
+      "lat": 11.2526272336973,
+      "lng": -73.5581016540527,
+      "place": "Dibulla, Colombia",
+      "country": "Colombia",
+      "country_code": "CO",
+      "sticker_type": "nett_hier",
+      "note": null,
+      "spotted_on": "2026-12-31",
+      "image_url": "https://ukkvukdzmdzpertbjjnp.supabase.co/storage/v1/object/public/sticker-photos/1798765879395-b5c11aac-b29b-4036-8da6-47beb7d60e50.jpg",
+      "created_at": "2027-01-01T01:10:19.165712+00:00",
       "added_by": "George"
     }
   ]
